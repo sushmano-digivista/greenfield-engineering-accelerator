@@ -19,9 +19,12 @@ public final class Demo {
         var trade = service.book("demo-key-001", command);
         System.out.println("Booked: " + trade.id() + " | indicative USD value " + command.quoteAmount().toPlainString());
         System.out.println("Replay returns same trade: " + service.book("demo-key-001", command).id().equals(trade.id()));
+        var trade1 = service.book("demo-key-002", command);
+        System.out.println("Booked: " + trade1.id() + " | indicative USD value " + command.quoteAmount().toPlainString());
+        System.out.println("Replay returns same trade: " + service.book("demo-key-002", command).id().equals(trade.id()));
         try {
-            service.book("demo-key-002", new BookingRequest("DEMO-2", "EUR", "USD", BookingRequest.Side.BUY,
-                    new BigDecimal("2000000"), new BigDecimal("1.08")));
+            service.book("demo-key-002", new BookingRequest("DEMO-2", "AED", "USD", BookingRequest.Side.BUY,
+                    new BigDecimal("1000000"), new BigDecimal("1.08")));
         } catch (BookingException e) {
             System.out.println("Over-limit booking: " + e.reason());
         }

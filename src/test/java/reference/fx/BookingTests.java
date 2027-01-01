@@ -2,6 +2,7 @@ package reference.fx;
 
 import reference.fx.domain.BookingRequest;
 import reference.fx.domain.CurrencyPair;
+import reference.fx.domain.ExchangeRate;
 import reference.fx.domain.Money;
 import reference.fx.application.BookingException;
 import reference.fx.application.TradeBookingService;
@@ -34,12 +35,16 @@ public final class BookingTests {
         test("reject invalid amount, rate, and currency pair", () -> {
             expect(IllegalArgumentException.class, () -> request("0", "1.08"));
             expect(IllegalArgumentException.class, () -> request("100", "-1.08"));
-            expect(IllegalArgumentException.class, () -> new BookingRequest("X", "EUR", "EUR", BookingRequest.Side.BUY, BigDecimal.ONE, BigDecimal.ONE));
+            expect(IllegalArgumentException.class, () -> new BookingRequest("X", "EUR", "EUR", BookingRequest.Side.BUY,
+                    BigDecimal.ONE, BigDecimal.ONE));
         });
         test("idempotent replay normalizes equivalent decimals", () -> {
             var s = new InMemoryTradeStore();
             var checks = new AtomicInteger();
-            var b = new TradeBookingService(s, r -> { checks.incrementAndGet(); return true; }, CLOCK);
+            var b = new TradeBookingService(s, r -> {
+                checks.incrementAndGet();
+                return true;
+            }, CLOCK);
             var one = b.book("test-key-02", request("100.00", "1.08"));
             var two = b.book("test-key-02", request("100", "1.0800"));
             check(one.equals(two) && s.events().size() == 1 && checks.get() == 1);
@@ -58,7 +63,9 @@ public final class BookingTests {
         });
         test("risk system error fails closed", () -> {
             var s = new InMemoryTradeStore();
-            var b = new TradeBookingService(s, r -> { throw new IllegalStateException("unavailable"); }, CLOCK);
+            var b = new TradeBookingService(s, r -> {
+                throw new IllegalStateException("unavailable");
+            }, CLOCK);
             expect(IllegalStateException.class, () -> b.book("test-key-05", request("100", "1.08")));
             check(s.events().isEmpty());
         });
@@ -66,11 +73,13 @@ public final class BookingTests {
             var s = new InMemoryTradeStore();
             var b = service(s);
             var cases = new ArrayList<Callable<UUID>>();
-            for (int i = 0; i < 32; i++) cases.add(() -> b.book("test-key-06", request("100", "1.08")).id());
+            for (int i = 0; i < 32; i++)
+                cases.add(() -> b.book("test-key-06", request("100", "1.08")).id());
             try (var pool = Executors.newFixedThreadPool(8)) {
                 var futures = pool.invokeAll(cases);
                 var first = futures.getFirst().get();
-                for (var f : futures) check(f.get().equals(first));
+                for (var f : futures)
+                    check(f.get().equals(first));
                 check(s.events().size() == 1);
             }
         });
@@ -80,18 +89,37 @@ public final class BookingTests {
             check(pair.baseCurrency().equals("USD"));
             check(pair.quoteCurrency().equals("EUR"));
             check(pair.equals(new CurrencyPair("USD", "EUR")));
-            expect(IllegalArgumentException.class, () -> new CurrencyPair("USD","USD"));
-            expect(IllegalArgumentException.class, () -> new CurrencyPair("EUR","EUR"));
-            expect(IllegalArgumentException.class, () -> new CurrencyPair("ABC","USD"));
+            expect(IllegalArgumentException.class, () -> new CurrencyPair("USD", "USD"));
+            expect(IllegalArgumentException.class, () -> new CurrencyPair("EUR", "EUR"));
+            expect(IllegalArgumentException.class, () -> new CurrencyPair("ABC", "USD"));
         });
 
         test("Booking Request uses Currency Pair", () -> {
             var pair = new CurrencyPair("eur", "usd");
-            var request = new BookingRequest("DEMO-REF", pair, BookingRequest.Side.BUY, new BigDecimal("100"), new BigDecimal("1.08"));
+            var request = new BookingRequest("DEMO-REF", pair, BookingRequest.Side.BUY, new BigDecimal("100"),
+                    new BigDecimal("1.08"));
             check(request.currencyPair().equals(pair));
             check(pair.baseCurrency().equals("EUR"));
             check(pair.quoteCurrency().equals("USD"));
-            check(request.equals(request("100","1.08")));
+            check(request.equals(request("100", "1.08")));
+        });
+
+        test("Exchange Rate converts money correctly", () -> {
+            var money = new Money("EUR", new BigDecimal("100000"));
+            var rate = new ExchangeRate(new CurrencyPair("EUR", "USD"), new BigDecimal("1.08"));
+            var result = rate.convert(money);
+            check(result.currency().equals("USD"));
+            check(result.amount().compareTo(new BigDecimal("108000")) == 0);
+        });
+
+        test("Invalid currency conversion is rejected", () -> {
+            var money = new Money("GBP", new BigDecimal("100000"));
+            var rate = new ExchangeRate(new CurrencyPair("EUR", "USD"), new BigDecimal("1.08"));
+
+            expect(IllegalArgumentException.class, () -> rate.convert(money));
+            expect(IllegalArgumentException.class,
+                    () -> new ExchangeRate(new CurrencyPair("EUR", "USD"), BigDecimal.ZERO));
+
         });
 
         System.out.println("PASS: " + passed + " scenarios");
@@ -100,22 +128,36 @@ public final class BookingTests {
     private static TradeBookingService service(InMemoryTradeStore store) {
         return new TradeBookingService(store, new DemoRiskCheck(Map.of("EUR", new BigDecimal("1000000"))), CLOCK);
     }
+
     private static BookingRequest request(String amount, String rate) {
         return new BookingRequest("DEMO-REF", "EUR", "USD", BookingRequest.Side.BUY,
                 new BigDecimal(amount), new BigDecimal(rate));
     }
+
     private static void check(boolean condition) {
-        if (!condition) throw new AssertionError("Check failed");
+        if (!condition)
+            throw new AssertionError("Check failed");
     }
+
     private static <T extends Throwable> T expect(Class<T> type, Runnable action) {
-        try { action.run(); } catch (Throwable failure) {
-            if (type.isInstance(failure)) return type.cast(failure);
+        try {
+            action.run();
+        } catch (Throwable failure) {
+            if (type.isInstance(failure))
+                return type.cast(failure);
             throw new AssertionError("Expected " + type + " but got " + failure, failure);
         }
         throw new AssertionError("Expected " + type.getName());
     }
+
     private static void test(String name, Checked action) throws Exception {
-        action.run(); passed++; System.out.println("PASS: " + name);
+        action.run();
+        passed++;
+        System.out.println("PASS: " + name);
     }
-    @FunctionalInterface interface Checked { void run() throws Exception; }
+
+    @FunctionalInterface
+    interface Checked {
+        void run() throws Exception;
+    }
 }

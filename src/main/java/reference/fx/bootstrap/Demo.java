@@ -17,7 +17,7 @@ public final class Demo {
         var command = new BookingRequest("DEMO-1", "EUR", "USD", BookingRequest.Side.BUY,
                 new BigDecimal("100000.00"), new BigDecimal("1.08"));
         var trade = service.book("demo-key-001", command);
-        System.out.println("Booked: " + trade.id() + " | indicative USD value " + command.quoteAmount().toPlainString());
+        System.out.println("Booked: " + trade.id() + " | indicative USD value " + command.baseMoney().amount().toPlainString());
         System.out.println("Replay returns same trade: " + service.book("demo-key-001", command).id().equals(trade.id()));
         try {
             service.book("demo-key-002", new BookingRequest("DEMO-2", "EUR", "USD", BookingRequest.Side.BUY,

@@ -2,6 +2,7 @@ package reference.fx;
 
 import reference.fx.domain.BookingRequest;
 import reference.fx.domain.CurrencyPair;
+import reference.fx.domain.Money;
 import reference.fx.application.BookingException;
 import reference.fx.application.TradeBookingService;
 import reference.fx.adapter.DemoRiskCheck;
@@ -24,7 +25,7 @@ public final class BookingTests {
     public static void main(String[] args) throws Exception {
         test("valid trade and exact decimal", () -> {
             var r = request("100.00", "1.08");
-            check(r.quoteAmount().compareTo(new BigDecimal("108.00")) == 0);
+            check(r.exchangeRate().convert(r.baseMoney()).amount().compareTo(new BigDecimal("108.00")) == 0);
             var s = new InMemoryTradeStore();
             var t = service(s).book("test-key-01", r);
             check(t.bookedAt().equals(CLOCK.instant()) && s.events().size() == 1);

@@ -15,6 +15,6 @@ public final class DemoRiskCheck implements RiskCheck {
 
     @Override public boolean isEligible(BookingRequest request) {
         var limit = limits.get(request.baseCurrency());
-        return limit != null && request.baseAmount().compareTo(limit) <= 0;
+        return limit != null && request.baseMoney().amount().compareTo(limit) <= 0;
     }
 }

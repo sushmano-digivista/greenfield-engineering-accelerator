@@ -1,6 +1,7 @@
 package reference.fx;
 
 import reference.fx.domain.BookingRequest;
+import reference.fx.domain.CurrencyPair;
 import reference.fx.application.BookingException;
 import reference.fx.application.TradeBookingService;
 import reference.fx.adapter.DemoRiskCheck;
@@ -72,6 +73,26 @@ public final class BookingTests {
                 check(s.events().size() == 1);
             }
         });
+
+        test("Currency Pair Validation and normalization check", () -> {
+            var pair = new CurrencyPair("usd", "eur");
+            check(pair.baseCurrency().equals("USD"));
+            check(pair.quoteCurrency().equals("EUR"));
+            check(pair.equals(new CurrencyPair("USD", "EUR")));
+            expect(IllegalArgumentException.class, () -> new CurrencyPair("USD","USD"));
+            expect(IllegalArgumentException.class, () -> new CurrencyPair("EUR","EUR"));
+            expect(IllegalArgumentException.class, () -> new CurrencyPair("ABC","USD"));
+        });
+
+        test("Booking Request uses Currency Pair", () -> {
+            var pair = new CurrencyPair("eur", "usd");
+            var request = new BookingRequest("DEMO-REF", pair, BookingRequest.Side.BUY, new BigDecimal("100"), new BigDecimal("1.08"));
+            check(request.currencyPair().equals(pair));
+            check(pair.baseCurrency().equals("EUR"));
+            check(pair.quoteCurrency().equals("USD"));
+            check(request.equals(request("100","1.08")));
+        });
+
         System.out.println("PASS: " + passed + " scenarios");
     }
 

@@ -1,35 +1,42 @@
 package reference.fx.domain;
 
 import java.math.BigDecimal;
-import java.util.Currency;
-import java.util.Locale;
 import java.util.Objects;
 
-/** Synthetic FX spot capture; base amount is positive; side is from the bank's perspective. */
-public record BookingRequest(String clientReference, String baseCurrency, String quoteCurrency,
-                             Side side, BigDecimal baseAmount, BigDecimal rate) {
-    public enum Side { BUY, SELL }
+/**
+ * Synthetic FX spot capture; base amount is positive; side is from the bank's
+ * perspective.
+ */
+public record BookingRequest(String clientReference, CurrencyPair currencyPair,
+        Side side, BigDecimal baseAmount, BigDecimal rate) {
+    public enum Side {
+        BUY, SELL
+    }
 
     public BookingRequest {
         clientReference = required(clientReference, "clientReference", 64);
-        baseCurrency = currency(baseCurrency);
-        quoteCurrency = currency(quoteCurrency);
-        if (baseCurrency.equals(quoteCurrency)) {
-            throw new IllegalArgumentException("Base and quote currencies must differ");
-        }
+        Objects.nonNull(currencyPair);
         Objects.requireNonNull(side, "side");
         baseAmount = positive(baseAmount, "baseAmount", 2);
         rate = positive(rate, "rate", 8);
     }
 
+    public BookingRequest(String clientReference, String baseCurrency, String quoteCurrency, Side side,
+            BigDecimal baseAmount, BigDecimal rate) {
+        this(clientReference, new CurrencyPair(baseCurrency, quoteCurrency), side, baseAmount, rate);
+    }
+
+    public String baseCurrency() {
+        return currencyPair.baseCurrency();
+    }
+
+    public String quoteCurrency() {
+        return currencyPair.quoteCurrency();
+    }
+
     public BigDecimal quoteAmount() {
         // Exact indicative amount only; settlement rounding is explicitly out of scope.
         return baseAmount.multiply(rate);
-    }
-
-    private static String currency(String code) {
-        return Currency.getInstance(required(code, "currency", 3).toUpperCase(Locale.ROOT))
-                .getCurrencyCode();
     }
 
     private static BigDecimal positive(BigDecimal value, String name, int scale) {
